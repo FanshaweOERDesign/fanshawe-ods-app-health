@@ -1,0 +1,72 @@
+name: Synthetic health
+
+on:
+  schedule:
+    # 5 p.m. EST / 6 p.m. EDT, Monday through Friday.
+    - cron: '0 22 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Trigger backend checks
+        env:
+          HEALTH_SECRET: ${{ secrets.HEALTH_SECRET }}
+          ORCHESTRATOR_URL: ${{ secrets.ORCHESTRATOR_URL }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          if [[ -z "$HEALTH_SECRET" || -z "$ORCHESTRATOR_URL" || "$ORCHESTRATOR_URL" != https://* ]]; then
+            echo "HEALTH_SECRET and an HTTPS ORCHESTRATOR_URL are required."
+            exit 1
+          fi
+          response="$(mktemp)"
+          trap 'rm -f "$response"' EXIT
+          status="$(curl --silent --show-error --fail-with-body --connect-timeout 15 --max-time 60 \
+            -o "$response" -w '%{http_code}' -X POST \
+            -H "x-health-secret: $HEALTH_SECRET" \
+            "${ORCHESTRATOR_URL%/}/run-checks")"
+          curl_status=$?
+          node - "$response" "$status" "$curl_status" <<'NODE'
+          const fs = require('node:fs');
+          const [path, status, curlStatus] = process.argv.slice(2);
+          let data;
+          try { data = JSON.parse(fs.readFileSync(path, 'utf8')); }
+          catch { console.error(`Health request failed (HTTP ${status || 'unknown'}); no valid response.`); process.exit(1); }
+          if (typeof data.requestId === 'string' && /^chk_[0-9a-f-]{36}$/.test(data.requestId)) {
+            console.log(`requestId: ${data.requestId}`);
+          } else {
+            console.error('Health response did not contain a valid requestId.');
+            process.exit(1);
+          }
+          if (curlStatus !== '0' || status !== '200' || data.ok !== true || data.failedCount !== 0) {
+            console.error(`Backend health checks failed (HTTP ${status}).`);
+            process.exit(1);
+          }
+          NODE
+
+  frontend-smoke:
+    needs: backend-health
+    if: ${{ always() && vars.ENABLE_FRONTEND_SMOKE == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run test:frontend
+      - name: Upload failure screenshots
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: cypress-failure-screenshots
+          path: cypress/screenshots
+          if-no-files-found: ignore

@@ -1,0 +1,10 @@
+[
+  { "name": "oer-utilities-mcp-server", "host": "mcp-server-for-authoring-tools.railway.internal", "port": 8080 },
+  { "name": "mcp-fetcher", "host": "mcp-fetcher.railway.internal", "port": 8080 },
+  { "name": "attribution-builder-api", "host": "attributionbuilder-api.railway.internal", "port": 8080 },
+  { "name": "h5p-text-description-api", "host": "h5p-text-description-api.railway.internal", "port": 8080 },
+  { "name": "oer-qa-agent", "host": "oer-qa-agent.railway.internal", "port": 8080, "path": "/health/deep" },
+  { "name": "openstax-to-pressbooks-xml", "host": "openstax-to-pressbooks-xml.railway.internal", "port": 8080 },
+  { "name": "openstax-image-importer", "host": "openstax-image-importer.railway.internal", "port": 8080 },
+  { "name": "stats-dashboard", "host": "stats-dashboard.railway.internal", "port": 8080 }
+]

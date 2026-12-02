@@ -1,0 +1,15 @@
+OER Utilities MCP Server: mcp-server-for-authoring-tools.railway.internal:8080; local project path=C:\_OERDesignDev\mcp-server-for-authoring-tools
+MCP Fetcher API: mcp-fetcher.railway.internal:8080 (upstream from OER Utilities MCP Server); local project path=C:\_OERDesignDev\mcp-fetcher
+Attribution Builder API: attributionbuilder-api.railway.internal:8080 (upstream from OER Utilities MCP Server); local project path=C:\_OERDesignDev\AttributionBuilder API
+H5P Text Description API: h5p-text-description-api.railway.internal:8080 (upstream from OER Utilities MCP Server); local project path=C:\_OERDesignDev\h5p-text-description-api
+OER QA Agent: oer-qa-agent.railway.internal:8080 (has postrgres db at pgvector.railway.internal:5432); local project path=C:\_OERDesignDev\QA Pressbooks plugin\oer-qa-agent
+OpenStax to Pressbooks XML: openstax-to-pressbooks-xml.railway.internal:8080; local project path=C:\_OERDesignDev\OpenStax-to-Pressbooks-XML
+OpenStax-Image-Importer: openstax-image-importer.railway.internal:8080; local project path=C:\_OERDesignDev\OpenStax-Image-Importer
+Stats Dashboard: stats-dashboard.railway.internal:8080 (has MongoDB at mongodb.railway.internal:27017); GitHub repo=https://github.com/FanshaweOERDesign/stats-dashboard.git
+
+
+
+
+
+
+
