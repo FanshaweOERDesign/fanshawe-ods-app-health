@@ -89,11 +89,16 @@ from the Actions log and search Railway Project Observability with
 implement correlation logging. Authentication and transport failures may not
 produce a request ID.
 
-## Frontend scaffolding
+## Frontend smoke checks
 
-Cypress configuration and a support hook for browser `console.error` are
-provided, but there are no smoke specs or URLs yet. Cypress normally fails on
-uncaught application exceptions. Add app-specific specs under `cypress/e2e`,
-then set the GitHub Actions repository variable `ENABLE_FRONTEND_SMOKE` to
-`true`. The job runs even if the backend job fails and uploads screenshots on
-failure. Enabling it with no specs is an error, not a successful check.
+After the backend job, the workflow calls the reusable `live-smoke.yml` workflow in
+each GitHub Pages frontend repo: `BoxChartBuilder`, `h5p-text-description-generator`
+and `AttributionBuilder-Online`. Each one runs `npm run test:live`, using
+`cypress.live.config.js` and the specs in `cypress/live/` in that repo. The specs
+are read-only: they load the deployed page, check key elements and confirm that its
+same-origin scripts and stylesheets return HTTP 200. The jobs run even if the
+backend job fails. The workflows can also be run from each repo's Actions tab, and
+accept a `base_url` input to check a different deployment.
+
+The Cypress scaffolding in this repo (`cypress/`, `cypress.config.js` and
+`npm run test:frontend`) is no longer used by the workflow.

@@ -53,23 +53,23 @@ jobs:
           }
           NODE
 
-  frontend-smoke:
+  box-chart-builder:
     needs: backend-health
-    if: ${{ always() && vars.ENABLE_FRONTEND_SMOKE == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
-      - run: npm run test:frontend
-      - name: Upload failure screenshots
-        if: ${{ failure() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: cypress-failure-screenshots
-          path: cypress/screenshots
-          if-no-files-found: ignore
+    if: ${{ always() }}
+    permissions:
+      contents: read
+    uses: FanshaweOERDesign/BoxChartBuilder/.github/workflows/live-smoke.yml@main
+
+  h5p-text-description-generator:
+    needs: backend-health
+    if: ${{ always() }}
+    permissions:
+      contents: read
+    uses: FanshaweOERDesign/h5p-text-description-generator/.github/workflows/live-smoke.yml@main
+
+  attribution-builder-online:
+    needs: backend-health
+    if: ${{ always() }}
+    permissions:
+      contents: read
+    uses: FanshaweOERDesign/AttributionBuilder-Online/.github/workflows/live-smoke.yml@main
