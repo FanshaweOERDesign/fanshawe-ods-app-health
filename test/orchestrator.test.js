@@ -26,7 +26,8 @@ async function setup(t, fetchImpl, timeoutMs, testTargets = targets) {
     targets: testTargets,
     logger,
     fetchImpl,
-    timeoutMs
+    timeoutMs,
+    warmupDelayMs: 1
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -120,6 +121,21 @@ test("checks public HTTPS and private targets with authentication and no redirec
     assert.equal(call.options.headers["x-request-id"], body.requestId);
     assert.equal(call.options.redirect, "error");
   }
+});
+
+test("treats a failed first pass as warm-up and reports the second pass", async (t) => {
+  const attempts = new Map();
+  const { url, entries } = await setup(t, async (address) => {
+    const count = (attempts.get(address) ?? 0) + 1;
+    attempts.set(address, count);
+    return new Response(null, { status: address.includes("first") && count === 1 ? 503 : 200 });
+  });
+  const response = await fetch(url, { method: "POST", headers: { "x-health-secret": "shared-secret" } });
+  assert.equal(response.status, 200);
+  assert.equal(attempts.get("http://first.railway.internal:8080/health"), 2);
+  assert.equal(attempts.get("http://second.railway.internal:8080/health"), 2);
+  assert.deepEqual(entries[0].warmupFailedServices, ["first"]);
+  assert.deepEqual(entries[0].failedServices, []);
 });
 
 test("enforces target timeout", async (t) => {

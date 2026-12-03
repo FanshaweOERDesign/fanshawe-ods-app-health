@@ -57,6 +57,10 @@ at its configured address, return exactly HTTP 200 when healthy and 503 otherwis
 authenticate `x-health-secret` with `TARGET_HEALTH_SECRET` and log the incoming
 `x-request-id`. The orchestrator sends all checks
 concurrently with a 15-second timeout; redirects and any non-200 status fail.
+If any target fails, that pass is treated as a warm-up for services with app
+sleeping: the orchestrator waits 10 seconds and checks every target again, and only
+the second pass decides the result. The log event lists the first-pass failures in
+`warmupFailedServices`. A run takes up to about 40 seconds.
 Checks should be bounded, read-only and cover the dependencies essential to that
 service. Do not return secrets or stack traces. Bind Node services to `::` for
 Railway IPv6.

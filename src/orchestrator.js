@@ -1,4 +1,5 @@
 import http from "node:http";
+import { setTimeout as delay } from "node:timers/promises";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import { requestLogger } from "./logger.js";
@@ -42,12 +43,13 @@ async function checkTarget(target, requestId, targetSecret, timeoutMs, fetchImpl
   }
 }
 
-export function createOrchestrator({ secret, targetSecret, targets, logger, timeoutMs = 15000, fetchImpl = fetch }) {
+export function createOrchestrator({ secret, targetSecret, targets, logger, timeoutMs = 15000, warmupDelayMs = 10000, fetchImpl = fetch }) {
   if (typeof secret !== "string" || secret.length === 0) throw new Error("HEALTH_SECRET is required");
   if (typeof targetSecret !== "string" || targetSecret.length === 0) throw new Error("TARGET_HEALTH_SECRET is required");
   if (targetSecret === secret) throw new Error("HEALTH_SECRET and TARGET_HEALTH_SECRET must differ");
   if (!logger) throw new Error("A logger is required");
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1) throw new Error("Invalid timeout");
+  if (!Number.isInteger(warmupDelayMs) || warmupDelayMs < 0) throw new Error("Invalid warm-up delay");
   validateTargets(targets);
 
   return http.createServer(async (req, res) => {
@@ -63,16 +65,27 @@ export function createOrchestrator({ secret, targetSecret, targets, logger, time
     const requestId = `chk_${randomUUID()}`;
     const log = requestLogger(logger, requestId);
     const start = performance.now();
-    const settled = await Promise.allSettled(
-      targets.map((target) => checkTarget(target, requestId, targetSecret, timeoutMs, fetchImpl))
-    );
-    const results = settled.map((result, index) => result.status === "fulfilled"
-      ? result.value
-      : { service: targets[index].name, ok: false, error: "request_failed" });
+    const runPass = async () => {
+      const settled = await Promise.allSettled(
+        targets.map((target) => checkTarget(target, requestId, targetSecret, timeoutMs, fetchImpl))
+      );
+      return settled.map((result, index) => result.status === "fulfilled"
+        ? result.value
+        : { service: targets[index].name, ok: false, error: "request_failed" });
+    };
+    // Services with app sleeping can fail their first request while waking, so a failed first pass
+    // is treated as a warm-up and only the second pass decides the outcome.
+    let results = await runPass();
+    const warmupFailedServices = results.filter((result) => !result.ok).map((result) => result.service);
+    if (warmupFailedServices.length > 0) {
+      await delay(warmupDelayMs);
+      results = await runPass();
+    }
     const failedServices = results.filter((result) => !result.ok).map((result) => result.service);
     const allHealthy = failedServices.length === 0;
     const event = {
       allHealthy,
+      warmupFailedServices,
       totalDurationMs: Math.round(performance.now() - start),
       failedServices,
       results
