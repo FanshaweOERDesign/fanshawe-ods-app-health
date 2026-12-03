@@ -23,7 +23,7 @@ inventory only if it is intentionally excluded from monitoring.
    `ORCHESTRATOR_URL` (the HTTPS origin, without `/run-checks`).
 4. Enable GitHub Actions and failure notifications for the relevant users, then
    run **Synthetic health** using `workflow_dispatch`. Scheduled workflows run
-   on the default branch at 22:00 UTC weekdays (5 p.m. EST / 6 p.m. EDT in
+   on the default branch at 22:37 UTC weekdays (5:37 p.m. EST / 6:37 p.m. EDT in
    London, Ontario). Actions schedules can be delayed; failure email is not a
    guaranteed paging or incident-escalation system.
 
