@@ -27,11 +27,14 @@ jobs:
           fi
           response="$(mktemp)"
           trap 'rm -f "$response"' EXIT
-          status="$(curl --silent --show-error --fail-with-body --connect-timeout 15 --max-time 60 \
+          if status="$(curl --silent --show-error --fail-with-body --connect-timeout 15 --max-time 60 \
             -o "$response" -w '%{http_code}' -X POST \
             -H "x-health-secret: $HEALTH_SECRET" \
-            "${ORCHESTRATOR_URL%/}/run-checks")"
-          curl_status=$?
+            "${ORCHESTRATOR_URL%/}/run-checks")"; then
+            curl_status=0
+          else
+            curl_status=$?
+          fi
           node - "$response" "$status" "$curl_status" <<'NODE'
           const fs = require('node:fs');
           const [path, status, curlStatus] = process.argv.slice(2);

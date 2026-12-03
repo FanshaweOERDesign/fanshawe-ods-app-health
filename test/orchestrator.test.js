@@ -98,6 +98,30 @@ test("reports failures without exposing target details in the response", async (
   assert.equal(entries[0].results[1].error, "request_failed");
 });
 
+test("checks public HTTPS and private targets with authentication and no redirects", async (t) => {
+  const testTargets = [
+    { name: "public", url: "https://service.example.com/health/deep" },
+    { name: "private", host: "private.railway.internal", port: 8080 }
+  ];
+  const calls = [];
+  const { url } = await setup(t, async (address, options) => {
+    calls.push({ address, options });
+    return new Response(null, { status: 200 });
+  }, undefined, testTargets);
+  const response = await fetch(url, { method: "POST", headers: { "x-health-secret": "shared-secret" } });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls.map((call) => call.address), [
+    "https://service.example.com/health/deep",
+    "http://private.railway.internal:8080/health"
+  ]);
+  for (const call of calls) {
+    assert.equal(call.options.headers["x-health-secret"], "downstream-secret");
+    assert.equal(call.options.headers["x-request-id"], body.requestId);
+    assert.equal(call.options.redirect, "error");
+  }
+});
+
 test("enforces target timeout", async (t) => {
   const { url, entries } = await setup(t, (target, { signal }) => new Promise((resolve, reject) => {
     signal.addEventListener("abort", () => reject(signal.reason), { once: true });
@@ -114,7 +138,14 @@ test("rejects unsafe, duplicate, or empty target configurations", () => {
     [{ ...targets[0], host: "example.com" }],
     [{ ...targets[0], host: "service.railway.internal.example.com" }],
     [{ ...targets[0], port: 65536 }],
-    [{ ...targets[0], path: "/other" }]
+    [{ ...targets[0], path: "/other" }],
+    [{ name: "public", url: "http://service.example.com/health" }],
+    [{ name: "public", url: "https://user:password@service.example.com/health" }],
+    [{ name: "public", url: "https://service.example.com/other" }],
+    [{ name: "public", url: "https://service.example.com/health?token=secret" }],
+    [{ name: "public", url: "https://service.example.com/health#fragment" }],
+    [{ name: "public", url: "https://service.example.com/health", host: "first.railway.internal", port: 8080 }],
+    [{ name: "public", url: "not a URL" }]
   ]) {
     assert.throws(() => validateTargets(invalid));
   }

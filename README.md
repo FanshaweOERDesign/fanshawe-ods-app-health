@@ -8,9 +8,10 @@ inventory only if it is intentionally excluded from monitoring.
 
 ## Deploy the orchestrator
 
-1. Deploy this repository as a Node 22+ service in the **same Railway project and
-   environment** as the targets, with private networking enabled. The start
-   command is `npm start`; the server listens on Railway's `PORT` on `::`. Set
+1. Deploy this repository as a Node 22+ service. Targets using private networking
+   must be in the **same Railway project and environment** as the orchestrator;
+   targets in other projects can use public HTTPS URLs. The start command is
+   `npm start`; the server listens on Railway's `PORT` on `::`. Set
    `CYPRESS_INSTALL_BINARY=0` at build time to skip downloading the Cypress
    desktop binary into the orchestrator deployment.
 2. Set `HEALTH_SECRET` and `TARGET_HEALTH_SECRET` to separate, long, randomly
@@ -31,10 +32,28 @@ For local development set `RAILWAY_SERVICE_NAME`, `HEALTH_SECRET`, and
 `npm start`. Railway private hostnames are not expected to resolve outside its
 network. Run `npm test` for local tests. Do not commit credentials.
 
+## Configure targets
+
+Edit `targets.json` to select the reachable address for each service. Keep the
+existing private `host`, `port`, and optional `path` format for services in the
+orchestrator's Railway project and environment. For a public service, replace
+those fields with its complete HTTPS health URL:
+
+```json
+{ "name": "example-service", "url": "https://example.up.railway.app/health" }
+```
+
+Public URLs must use HTTPS and end in `/health` or `/health/deep`; credentials,
+query strings, and fragments are not allowed. Do not combine `url` with
+`host`, `port`, or `path`. Configure only trusted endpoints: each receives
+`TARGET_HEALTH_SECRET`. Keep the QA Agent's `/health/deep` path when updating
+its address. The checked-in inventory still uses private addresses and must be
+updated with the actual public domains before cross-project checks can work.
+
 ## Target contract and outstanding integration
 
-Each configured target must accept `GET /health` (or its configured health path) on its private
-hostname and port, return exactly HTTP 200 when healthy and 503 otherwise, and
+Each configured target must accept `GET /health` (or its configured health path)
+at its configured address, return exactly HTTP 200 when healthy and 503 otherwise, and
 authenticate `x-health-secret` with `TARGET_HEALTH_SECRET` and log the incoming
 `x-request-id`. The orchestrator sends all checks
 concurrently with a 15-second timeout; redirects and any non-200 status fail.
@@ -49,8 +68,8 @@ therefore targets a separate authenticated `/health/deep` route, which must be
 implemented before enabling monitoring.
 The static H5P Text Description Generator is intentionally excluded from
 backend monitoring. The Stats Dashboard source was not available locally.
-Verify that each listed Railway hostname is a deployed service and that each
-port and route works before enabling the schedule.
+Verify that each configured address is a deployed service and that its
+port and route work before enabling the schedule.
 
 Private Railway networking alone does not make a route private when a service
 also has a public domain; an IPv6 bind does not restrict public access.

@@ -19,7 +19,8 @@ function sendJson(res, status, data) {
 async function checkTarget(target, requestId, targetSecret, timeoutMs, fetchImpl) {
   const start = performance.now();
   try {
-    const response = await fetchImpl(`http://${target.host}:${target.port}${target.path || "/health"}`, {
+    const url = target.url ?? `http://${target.host}:${target.port}${target.path || "/health"}`;
+    const response = await fetchImpl(url, {
       headers: { "x-request-id": requestId, "x-health-secret": targetSecret },
       signal: AbortSignal.timeout(timeoutMs),
       redirect: "error"
